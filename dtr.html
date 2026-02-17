@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>TRS Construction Services DTR</title>
+<style>
+/* General Body */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f2f5;
+    margin: 0;
+    padding: 20px;
+}
+
+/* Container */
+.container {
+    max-width: 950px;
+    margin: auto;
+    background: #fff;
+    padding: 25px 30px;
+    border-radius: 15px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+}
+
+/* Header with Logo */
+.header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 20px;
+}
+.header img {
+    width: 60px;
+    height: 60px;
+    object-fit: contain;
+    margin-right: 15px;
+}
+.header h2 {
+    color: yellowgreen;
+    margin: 0;
+    font-size: 24px;
+}
+
+/* Inputs and Button */
+input, button {
+    padding: 10px;
+    margin: 5px 0;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    width: 100%;
+    box-sizing: border-box;
+}
+button {
+    background-color: #0d6efd;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    transition: 0.3s;
+}
+button:hover {
+    background-color: #0b5ed7;
+}
+
+/* Employee Box */
+.employee-box {
+    margin-top: 25px;
+    padding: 15px 20px;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    background: #f9f9f9;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.05);
+}
+.employee-box h3 {
+    margin: 0 0 10px 0;
+    color: #333;
+}
+.employee-box table {
+    margin-top: 10px;
+    width: 100%;
+    border-collapse: collapse;
+}
+.employee-box table, .employee-box th, .employee-box td {
+    border: 1px solid #ddd;
+}
+.employee-box th {
+    background-color: #0d6efd;
+    color: #fff;
+    text-align: center;
+}
+.employee-box td {
+    text-align: center;
+    padding: 5px;
+}
+
+/* Buttons row inside employee box */
+.employee-buttons {
+    margin-top: 10px;
+    display: flex;
+    gap: 10px;
+}
+
+/* Responsive Inputs Row */
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.row input {
+    flex: 1 1 150px;
+}
+.row button {
+    flex: 1 1 100px;
+}
+
+/* Footer */
+footer {
+    text-align: center;
+    margin-top: 40px;
+    color: #777;
+    font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <img src="trs.jpeg" alt="TRS Logo">
+        <h2>TRS Construction Services - Employee DTR</h2>
+    </div>
+
+    <div class="row">
+        <input type="text" id="name" placeholder="Employee Name" value="TRS CONSTRUCTION SERVICES">
+        <input type="text" id="position" placeholder="Position">
+        <input type="date" id="date">
+        <input type="time" id="timeIn">
+        <input type="time" id="timeOut">
+        <button onclick="addRecord()">Add DTR</button>
+    </div>
+
+    <div id="employees"></div>
+</div>
+
+<!-- jsPDF and autoTable -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+let employees = JSON.parse(localStorage.getItem("employees")) || {};
+
+function safeId(name){
+    return name.replace(/\s+/g,"_").replace(/[^a-zA-Z0-9_]/g,"");
+}
+
+function hours(inTime, outTime) {
+    // Convert time strings "HH:MM" to Date objects on the same day
+    let today = new Date();
+    let [inH, inM] = inTime.split(":").map(Number);
+    let [outH, outM] = outTime.split(":").map(Number);
+
+    let inDate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), inH, inM);
+    let outDate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), outH, outM);
+
+    // If outTime is smaller than inTime, assume next day
+    if(outDate < inDate){
+        outDate.setDate(outDate.getDate() + 1);
+    }
+
+    let diffMs = outDate - inDate; // difference in milliseconds
+    let diffHrs = diffMs / (1000 * 60 * 60); // convert to hours
+
+    return diffHrs.toFixed(2);
+}
+
+function saveData(){
+    localStorage.setItem("employees", JSON.stringify(employees));
+}
+
+// Add record and update display immediately
+function addRecord(){
+    let name = document.getElementById("name").value.trim();
+    let pos = document.getElementById("position").value.trim();
+    let date = document.getElementById("date").value;
+    let tin = document.getElementById("timeIn").value;
+    let tout = document.getElementById("timeOut").value;
+    
+    if(!name || !pos || !date || !tin || !tout){
+        alert("Fill all fields");
+        return;
+    }
+
+    let id = safeId(name);
+    if(!employees[id]){
+        employees[id] = {name:name, position:pos, records:[]};
+        createEmployee(id,name,pos);
+    }
+
+    employees[id].records.push({date:date, in:tin, out:tout, h:hours(tin,tout)});
+    saveData();
+    updateEmployeeTable(id);
+
+    // Clear inputs
+    document.getElementById("date").value=""; 
+    document.getElementById("timeIn").value=""; 
+    document.getElementById("timeOut").value="";
+}
+
+// Create employee box
+function createEmployee(id, name, pos){
+    let div = document.createElement("div");
+    div.className = "employee-box";
+    div.id = "box-" + id;
+
+    div.innerHTML = `<h3>${name} - ${pos}</h3>
+                     <div class="employee-buttons">
+                        <button onclick="downloadPDF('${id}')">Download PDF</button>
+                        <button onclick="deleteEmployee('${id}')">Delete Employee</button>
+                     </div>
+                     <div id="table-${id}"></div>`;
+
+    document.getElementById("employees").appendChild(div);
+    updateEmployeeTable(id);
+}
+
+// Update employee table display
+function updateEmployeeTable(id){
+    let tableDiv = document.getElementById("table-" + id);
+    let emp = employees[id];
+    if(emp.records.length === 0){
+        tableDiv.innerHTML = "";
+        return;
+    }
+
+    let html = `<table>
+        <tr>
+            <th>Date</th><th>Time In</th><th>Time Out</th><th>Hours</th>
+        </tr>`;
+    emp.records.forEach(r => {
+        html += `<tr>
+            <td>${r.date}</td>
+            <td>${r.in}</td>
+            <td>${r.out}</td>
+            <td>${r.h}</td>
+        </tr>`;
+    });
+    html += `</table>`;
+    tableDiv.innerHTML = html;
+}
+
+// Delete employee
+function deleteEmployee(id){
+    if(confirm("Are you sure you want to delete this employee and all their records?")){
+        delete employees[id];
+        saveData();
+        let box = document.getElementById("box-" + id);
+        if(box) box.remove();
+    }
+}
+
+// Download PDF with Name column
+function downloadPDF(id){
+    const { jsPDF } = window.jspdf;
+    let emp = employees[id];
+    let doc = new jsPDF();
+
+    // Load the logo (assuming trs.jpeg is in same directory)
+    let img = new Image();
+    img.src = "trs.jpeg"; // logo file
+    img.onload = function() {
+        // Draw logo centered
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const imgWidth = 40; // adjust as needed
+        const imgHeight = 40; // adjust as needed
+        const x = (pageWidth - imgWidth) / 2;
+        doc.addImage(img, 'JPEG', x, 10, imgWidth, imgHeight);
+
+        // Header text below logo
+        doc.setFontSize(16);
+        doc.text("TRS Construction Services DTR", pageWidth/2, 60, null, null, "center");
+
+        doc.setFontSize(12);
+        doc.text(`Employee Name: ${emp.name}`, 14, 70);
+        doc.text(`Position: ${emp.position}`, 14, 77);
+
+        // Table with Name column
+        let tableData = [];
+        let total = 0;
+        emp.records.forEach(r=>{
+            tableData.push([emp.name, r.date, r.in, r.out, r.h]);
+            total += parseFloat(r.h);
+        });
+        tableData.push(["","", "", "Total Hours", total.toFixed(2)]);
+
+        doc.autoTable({
+            head:[["Name","Date","Time In","Time Out","Hours"]],
+            body:tableData,
+            startY:85,
+            theme:"grid",
+            headStyles:{fillColor:[13,110,253], textColor:255, halign:"center"},
+            styles:{halign:"center"}
+        });
+
+        // Footer - signature lines
+        let finalY = doc.lastAutoTable.finalY + 20;
+        doc.text("Prepared by: ____________________",14,finalY);
+        doc.text("Approved by: ____________________",120,finalY);
+
+        // Save PDF
+        doc.save(emp.name.replace(/\s+/g,"_")+"_DTR.pdf");
+    };
+}
+
+// On load, create employee boxes and tables
+window.onload = function(){
+    for(let id in employees){
+        createEmployee(id, employees[id].name, employees[id].position);
+    }
+}
+</script>
+
+</body>
+</html>
