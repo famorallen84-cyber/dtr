@@ -3,8 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <title>TRS Construction Services DTR</title>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
 <style>
-/* General Body */
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: #f0f2f5;
@@ -12,7 +16,6 @@ body {
     padding: 20px;
 }
 
-/* Container */
 .container {
     max-width: 950px;
     margin: auto;
@@ -22,7 +25,6 @@ body {
     box-shadow: 0 6px 18px rgba(0,0,0,0.1);
 }
 
-/* Header with Logo */
 .header {
     display: flex;
     align-items: center;
@@ -40,15 +42,13 @@ body {
     font-size: 24px;
 }
 
-/* Inputs and Button */
 input, button {
     padding: 10px;
-    margin: 5px 0;
     border-radius: 8px;
     border: 1px solid #ccc;
-    width: 100%;
     box-sizing: border-box;
 }
+
 button {
     background-color: #0d6efd;
     color: #fff;
@@ -60,74 +60,64 @@ button:hover {
     background-color: #0b5ed7;
 }
 
-/* Employee Box */
-.employee-box {
-    margin-top: 25px;
-    padding: 15px 20px;
-    border: 1px solid #ddd;
-    border-radius: 12px;
-    background: #f9f9f9;
-    box-shadow: 0 3px 6px rgba(0,0,0,0.05);
-}
-.employee-box h3 {
-    margin: 0 0 10px 0;
-    color: #333;
-}
-.employee-box table {
-    margin-top: 10px;
-    width: 100%;
-    border-collapse: collapse;
-}
-.employee-box table, .employee-box th, .employee-box td {
-    border: 1px solid #ddd;
-}
-.employee-box th {
-    background-color: #0d6efd;
-    color: #fff;
-    text-align: center;
-}
-.employee-box td {
-    text-align: center;
-    padding: 5px;
-}
-
-/* Buttons row inside employee box */
-.employee-buttons {
-    margin-top: 10px;
-    display: flex;
-    gap: 10px;
-}
-
-/* Responsive Inputs Row */
 .row {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
 }
+
 .row input {
     flex: 1 1 150px;
 }
+
 .row button {
-    flex: 1 1 100px;
+    flex: 1 1 150px;
 }
 
-/* Footer */
-footer {
+.employee-box {
+    margin-top: 25px;
+    padding: 15px 20px;
+    border-radius: 12px;
+    background: #f9f9f9;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.05);
+}
+
+.employee-box h3 {
+    margin: 0 0 10px 0;
+}
+
+.employee-buttons {
+    margin-bottom: 10px;
+    display: flex;
+    gap: 10px;
+}
+
+.employee-box table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.employee-box th, .employee-box td {
+    border: 1px solid #ddd;
+    padding: 6px;
     text-align: center;
-    margin-top: 40px;
-    color: #777;
-    font-size: 14px;
+}
+
+.employee-box th {
+    background-color: #0d6efd;
+    color: white;
 }
 </style>
 </head>
+
 <body>
 
 <div class="container">
-    <div class="header">
-        <img src="trs.jpeg" alt="TRS Logo">
-        <h2>TRS Construction Services - Employee DTR</h2>
-    </div>
 
+<div class="header">
+    <img src="trs.jpeg" alt="TRS Logo">
+    <h2>TRS Construction Services - Employee DTR</h2>
+</div>
 
 <div class="row">
     <input type="text" id="name" placeholder="Employee Name">
@@ -140,12 +130,10 @@ footer {
     <button onclick="addRecord()">Add / Update DTR</button>
 </div>
 
-    <div id="employees"></div>
+<div id="employees"></div>
+
 </div>
 
-<!-- jsPDF and autoTable -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 <script>
 const { jsPDF } = window.jspdf;
 let employees = JSON.parse(localStorage.getItem("trsDTR")) || {};
@@ -168,13 +156,19 @@ function formatTime(timeStr){
     return hour + ":" + minute + " " + ampm;
 }
 
-function hours(start,end){
-    let [h1,m1] = start.split(":");
-    let [h2,m2] = end.split(":");
-    let t1 = parseInt(h1)*60 + parseInt(m1);
-    let t2 = parseInt(h2)*60 + parseInt(m2);
-    if(t2 < t1) t2 += 1440;
-    return ((t2 - t1)/60).toFixed(2);
+function hours(start, end){
+    let [h1,m1] = start.split(":").map(Number);
+    let [h2,m2] = end.split(":").map(Number);
+
+    let t1 = h1*60 + m1;
+    let t2 = h2*60 + m2;
+    if(t2 < t1) t2 += 1440; // next day
+
+    let diff = t2 - t1; // total minutes
+    let hoursPart = Math.floor(diff / 60);
+    let minutesPart = diff % 60;
+
+    return `${hoursPart}:${minutesPart.toString().padStart(2,"0")}`; // HH:MM
 }
 
 function addRecord(){
@@ -205,13 +199,22 @@ function addRecord(){
     if(afternoonIn.value) existing.ain = afternoonIn.value;
     if(afternoonOut.value) existing.aout = afternoonOut.value;
 
-    let total = 0;
-    if(existing.min && existing.mout)
-        total += parseFloat(hours(existing.min,existing.mout));
-    if(existing.ain && existing.aout)
-        total += parseFloat(hours(existing.ain,existing.aout));
+    // Compute total hours in HH:MM format
+let totalMinutes = 0;
 
-    existing.h = total.toFixed(2);
+if(existing.min && existing.mout){
+    let [h,m] = hours(existing.min, existing.mout).split(":").map(Number);
+    totalMinutes += h*60 + m;
+}
+
+if(existing.ain && existing.aout){
+    let [h,m] = hours(existing.ain, existing.aout).split(":").map(Number);
+    totalMinutes += h*60 + m;
+}
+
+let totalH = Math.floor(totalMinutes / 60);
+let totalM = totalMinutes % 60;
+existing.h = `${totalH}:${totalM.toString().padStart(2,"0")}`;
 
     saveData();
     updateEmployeeTable(id);
@@ -256,24 +259,28 @@ function updateEmployeeTable(id){
             <th>Total Hours</th>
         </tr>`;
 
-    let totalAll=0;
+   let totalMinutesAll = 0;
+emp.records.forEach(r=>{
+    let [h,m] = r.h.split(":").map(Number);
+    totalMinutesAll += h*60 + m;
 
-    emp.records.forEach(r=>{
-        totalAll+=parseFloat(r.h);
-        html+=`<tr>
-            <td>${r.date}</td>
-            <td>${formatTime(r.min)}</td>
-            <td>${formatTime(r.mout)}</td>
-            <td>${formatTime(r.ain)}</td>
-            <td>${formatTime(r.aout)}</td>
-            <td>${r.h}</td>
-        </tr>`;
-    });
+    html += `<tr>
+        <td>${r.date}</td>
+        <td>${formatTime(r.min)}</td>
+        <td>${formatTime(r.mout)}</td>
+        <td>${formatTime(r.ain)}</td>
+        <td>${formatTime(r.aout)}</td>
+        <td>${r.h}</td>
+    </tr>`;
+});
 
-    html+=`<tr>
-        <td colspan="5"><b>Total</b></td>
-        <td><b>${totalAll.toFixed(2)}</b></td>
-    </tr></table>`;
+let totalHAll = Math.floor(totalMinutesAll / 60);
+let totalMAll = totalMinutesAll % 60;
+
+html += `<tr>
+    <td colspan="5"><b>Total</b></td>
+    <td><b>${totalHAll}:${totalMAll.toString().padStart(2,"0")}</b></td>
+</tr>`;
 
     tableDiv.innerHTML=html;
 }
@@ -286,54 +293,65 @@ function deleteEmployee(id){
     }
 }
 
-   function downloadPDF(id){
+function downloadPDF(id){
     const { jsPDF } = window.jspdf;
     let emp = employees[id];
     let doc = new jsPDF();
 
-    // Load the logo (assuming trs.jpeg is in same directory)
+    // Load logo
     let img = new Image();
-    img.src = "trs.jpeg"; // logo file
+    img.src = "trs.jpeg"; // make sure trs.jpeg is in the same folder
     img.onload = function() {
-        // Draw logo centered
         const pageWidth = doc.internal.pageSize.getWidth();
-        const imgWidth = 40; // adjust as needed
-        const imgHeight = 40; // adjust as needed
+        const imgWidth = 40;
+        const imgHeight = 40;
         const x = (pageWidth - imgWidth) / 2;
         doc.addImage(img, 'JPEG', x, 10, imgWidth, imgHeight);
 
         // Header text below logo
         doc.setFontSize(16);
-        doc.text("TRS Construction Services DTR", pageWidth/2, 60, null, null, "center");
+        doc.text("TRS CONSTRUCTION SERVICES DTR", pageWidth/2, 60, null, null, "center");
 
+        // Employee info
         doc.setFontSize(12);
-        doc.text(`Employee Name: ${emp.name}`, 14, 70);
-        doc.text(`Position: ${emp.position}`, 14, 77);
+        doc.text("Employee: " + emp.name, 14, 70);
+        doc.text("Position: " + emp.position, 14, 77);
 
-        // Table with Name column
+        // Prepare table data
         let tableData = [];
         let total = 0;
         emp.records.forEach(r=>{
-            tableData.push([emp.name, r.date, r.in, r.out, r.h]);
+            tableData.push([
+                r.date,
+                formatTime(r.min),
+                formatTime(r.mout),
+                formatTime(r.ain),
+                formatTime(r.aout),
+                r.h
+            ]);
             total += parseFloat(r.h);
         });
-        tableData.push(["","", "", "Total Hours", total.toFixed(2)]);
 
+        tableData.push(["","","","","Total", total.toFixed(2)]);
+
+        // Add table
         doc.autoTable({
-            head:[["Name","Date","Time In","Time Out","Hours"]],
-            body:tableData,
-            startY:85,
-            theme:"grid",
-            headStyles:{fillColor:[13,110,253], textColor:255, halign:"center"},
-            styles:{halign:"center"}
+            head:[["Date","Morning In","Morning Out","Afternoon In","Afternoon Out","Hours"]],
+            body: tableData,
+            startY: 85,
+            theme: "grid",
+            headStyles: {fillColor:[13,110,253], textColor:255, halign:"center"},
+            styles: {halign:"center"}
         });
 
-        // Footer - signature lines
+        // Footer - signature/permahanan lines
         let finalY = doc.lastAutoTable.finalY + 20;
-        doc.text("Prepared by: ____________________",14,finalY);
-        doc.text("Approved by: ____________________",120,finalY);
+        doc.text("Prepared by: ____________________", 14, finalY);
+        doc.text("Approved by: ____________________", 120, finalY);
 
-    doc.save(emp.name+"_DTR.pdf");
+        // Save PDF
+        doc.save(emp.name + "_DTR.pdf");
+    };
 }
 
 const nameInput=document.getElementById("name");
@@ -353,4 +371,4 @@ window.onload=function(){
 </script>
 
 </body>
-    </html>
+</html>
